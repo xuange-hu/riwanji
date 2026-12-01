@@ -215,6 +215,10 @@ async function main() {
   locationStub.hash = '#/products?q=' + encodeURIComponent('iPhone');
   await hashChange();
   ok(appEl.innerHTML.indexOf('iPhone') !== -1, '搜索 “iPhone” 命中结果');
+  ok(elRegistry['#global-search'].value === 'iPhone', '搜索框回显当前查询词');
+  locationStub.hash = '#/';
+  await hashChange();
+  ok(elRegistry['#global-search'].value === '', '回到首页搜索框清空');
 
   console.log('');
   const signature = async () => { const m = await h.Q.meta(); return JSON.stringify([m.brands, m.categories.map(c => [c.id, c.count, c.leaves]), (await h.Q.brands()).items.map(b => [b.name,b.count])]); };

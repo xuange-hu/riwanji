@@ -128,7 +128,7 @@ function searchLinks(name) {
     { kind: 'search', title: 'B 站搜索「' + name + ' 评测」', source: 'bilibili', url: 'https://search.bilibili.com/all?keyword=' + qv },
     { kind: 'search', title: 'YouTube 搜索「' + name + ' review」', source: 'YouTube', url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(name + ' review') },
     { kind: 'search', title: '知乎搜索「' + name + '」', source: '知乎', url: 'https://www.zhihu.com/search?q=' + encodeURIComponent(name) },
-    { kind: 'search', title: 'Google 搜索「' + name + ' 评测」', source: 'Google', url: 'https://www.google.com/search?q=' + q }
+    { kind: 'search', title: 'Google 搜索「' + name + ' 评测」', source: 'Google', url: 'https://www.google.com/search?q=' + qv }
   ];
 }
 
@@ -390,6 +390,7 @@ function cjkSplit(toks) {
   for (const t of toks) {
     if (isCJK(t) && t.length >= 4 && /^[\u4e00-\u9fa5]+$/.test(t)) {
       for (let i = 0; i + 1 < t.length; i += 2) out.push(t.slice(i, i + 2));
+      if (t.length % 2 === 1) out.push(t.slice(-1)); /* 奇数词尾字不丢（降噪耳机套→降噪/耳机/套） */
     } else out.push(t);
   }
   return out;

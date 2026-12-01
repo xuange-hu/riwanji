@@ -73,6 +73,15 @@ async function renderRoute(keepScroll) {
   const live = document.getElementById('route-live');
   if (live) live.textContent = shortTitle;
 
+  /* 搜索框回显当前查询词：落地搜索结果/分享链接时框内同步 q，回到首页清空。
+     仅全量导航时同步（!keepScroll），局部刷新不打断用户正在输入的文本。 */
+  if (!keepScroll) {
+    const gs = document.getElementById('global-search');
+    if (gs && document.activeElement !== gs && (head === 'products' || head === 'search' || !head)) {
+      gs.value = !head ? '' : (r.query.get('q') || '');
+    }
+  }
+
   try {
     let html = '';
     let navKey = '';
@@ -167,7 +176,7 @@ function downloadJSON(obj, filename) {
   a.download = filename;
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 0);
+  setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 1000);
 }
 
 /* 导出收藏/对比为 JSON（含完整参数，可再导入他处或留档） */

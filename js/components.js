@@ -54,6 +54,7 @@ function posterURI(p, variant) {
     '<stop offset="100%" stop-color="hsl(' + hue1 + ',55%,14%)"/></linearGradient></defs>' + geo +
     '<text x="72" y="200" font-family="sans-serif" font-size="34" fill="hsla(' + hue2 + ',70%,82%,0.9)">' + esc2(brand) + '</text>' +
     '<text x="72" y="300" font-family="sans-serif" font-size="' + nameSize + '" font-weight="700" fill="#fff">' + esc2(name.slice(0, 22)) + '</text>' +
+    (name.length > 22 ? '<text x="72" y="' + (300 + nameSize + 12) + '" font-family="sans-serif" font-size="' + (nameSize - 12) + '" font-weight="700" fill="#fff">' + esc2(name.slice(22, 46)) + '</text>' : '') +
     '<text x="72" y="720" font-family="sans-serif" font-size="30" fill="hsla(' + hue1 + ',60%,85%,0.75)">' + esc2(p.categoryName || '') + ' · ' + esc2(p.year || '') + '</text></svg>';
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
