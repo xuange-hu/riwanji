@@ -1,6 +1,25 @@
 /* 一次性线上 API 验证脚本 */
 (async () => {
-  const g = async (u) => { const r = await fetch('http://127.0.0.1:8123' + u); return r.json(); };
+  const assert = require('node:assert/strict');
+  const g = async (u) => { const r = await fetch('http://127.0.0.1:' + (process.env.PORT || 8123) + u); assert.equal(r.status, 200, u); return r.json(); };
+  for (const demo of [0, 1]) {
+    const [meta, results, brands] = await Promise.all(['meta','search','brands'].map(p => g('/api/' + p + '?demo=' + demo + '&pageSize=1')));
+    assert.equal(meta.categories.reduce((n,c) => n + c.count, 0), results.total, '筛选计数 demo=' + demo);
+    assert.deepEqual([...meta.brands].sort(), brands.items.map(b => b.name).sort());
+    for (const c of meta.categories) {
+      const listed = await g('/api/search?demo=' + demo + '&cat=' + encodeURIComponent(c.id) + '&pageSize=1');
+      assert.equal(c.count, listed.total, '分类数量 ' + c.id + ' demo=' + demo);
+      for (const leaf of c.leaves || []) {
+        const exact = await g('/api/search?demo=' + demo + '&leaf=' + encodeURIComponent(leaf.id) + '&pageSize=1');
+        assert.equal(leaf.count, exact.total, '细分数量 ' + leaf.id + ' demo=' + demo);
+      }
+    }
+    const directory = await g('/api/brands?demo=' + demo);
+    for (const b of directory.items) {
+      const found = await g('/api/search?demo=' + demo + '&brand=' + encodeURIComponent(b.name) + '&pageSize=1');
+      assert.equal(b.count, found.total, '品牌数量 ' + b.name + ' demo=' + demo);
+    }
+  }
   const m = await g('/api/meta');
   console.log('meta: total=' + m.total.toLocaleString(), 'curated=' + m.curated, 'bulk=' + m.bulk.toLocaleString(),
     '大类=' + m.tree.groups, '品类=' + m.tree.bases, '细分=' + m.tree.leaves, '品牌=' + m.brands.length);
@@ -24,7 +43,9 @@
   console.log('search[显卡 RTX]: total=' + s5.total.toLocaleString());
 
   t = Date.now();
-  const p = await g('/api/product/' + s.items[0].id);
+  const example = s.items[0] || (await g('/api/search?pageSize=1')).items[0];
+  assert.ok(example, '至少有一款可查的产品');
+  const p = await g('/api/product/' + encodeURIComponent(example.id));
   console.log('详情载入(' + (Date.now() - t) + 'ms):', p.name, '| specs=' + p.specs.length + '行', '| pros=' + p.pros.length, '| review=' + (p.review ? 'ok' : '缺失'));
 
   const c = await g('/api/categories');
@@ -34,7 +55,7 @@
   const r = await g('/api/ranking?cat=gpu&pageSize=2');
   console.log('ranking[cat=gpu]: total=' + r.total.toLocaleString());
 
-  const rl = await g('/api/related?id=' + s.items[0].id);
+  const rl = await g('/api/related?id=' + encodeURIComponent(example.id));
   console.log('related: ' + rl.items.length + ' 条');
 
   const su = await g('/api/suggest?q=esp32');
@@ -47,5 +68,6 @@
     const full = await g('/api/product/' + it.id);
     if (full && full.specs && full.review && full.pros) ok++; else bad++;
   }
-  console.log('随机详情抽查: ok=' + ok + ' bad=' + bad);
+  console.log('按年份排序的详情抽查: ok=' + ok + ' bad=' + bad);
+  assert.equal(bad, 0);
 })();

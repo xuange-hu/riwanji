@@ -306,7 +306,18 @@ function ensureBulk() {
 
 const Q = {
   async meta() {
-    return DATA.meta;
+    if (DATA.online) return api.get('api/meta');
+    if (demoVisible()) { await ensureBulk(); return DATA.meta; }
+    const cats = new Map(), brands = new Map(), leaves = new Map();
+    for (const p of visibleProducts()) {
+      cats.set(p.category, (cats.get(p.category) || 0) + 1);
+      brands.set(p.brand, (brands.get(p.brand) || 0) + 1);
+      const leaf = p.catLeaf || p.category;
+      leaves.set(leaf, (leaves.get(leaf) || 0) + 1);
+    }
+    return { ...DATA.meta, brands: Array.from(brands).sort((a,b) => b[1]-a[1]).map(e => e[0]),
+      categories: DATA.cats.filter(c => cats.has(c.id)).map(c => ({ ...c, count: cats.get(c.id),
+        leaves: c.leaves.filter(l => leaves.has(l.id)).map(l => ({ ...l, count: leaves.get(l.id) })) })) };
   },
 
   async home() {
@@ -601,6 +612,7 @@ const Q = {
 
   async categories() {
     if (DATA.online) return api.get('api/categories');
+    if (demoVisible()) await ensureBulk();
     const tree = window.DB_CATEGORY_TREE;
     if (!tree) return { stats: null, leafCounts: {}, catCounts: {}, groups: [] };
     const leafCounts = {};
@@ -625,7 +637,7 @@ const Q = {
         bases: g.bases.map((b) => ({
           id: b.id, name: b.name, icon: b.icon, count: catCounts[b.id] || 0,
           brands: brandsOf(b.id),
-          leaves: [{ id: b.id, name: b.name, count: catCounts[b.id] || 0 }]
+          leaves: [{ id: b.id, name: b.name, count: leafCounts[b.id] || 0 }]
             .concat((b.variants || []).map((v) => ({ id: b.id + '-' + v.slug, name: b.name + ' · ' + v.label, count: leafCounts[b.id + '-' + v.slug] || 0 })))
         }))
       }))
@@ -635,8 +647,9 @@ const Q = {
   async brands() {
     if (DATA.online) return api.get('api/brands');
     /* 静态模式：本地聚合品牌目录 */
+    if (demoVisible()) await ensureBulk();
     const map = new Map();
-    DATA.products.forEach((x) => {
+    visibleProducts().forEach((x) => {
       let b = map.get(x.brand);
       if (!b) map.set(x.brand, b = { name: x.brand, count: 0, cats: {}, yearMin: 9999, yearMax: 0, scoreSum: 0, scoreN: 0 });
       b.count++;
@@ -662,6 +675,7 @@ const Q = {
       return api.get('api/brand/' + encodeURIComponent(name) + (q.toString() ? '?' + q.toString() : ''));
     }
     /* 跟随演示开关（问题 3）：隐藏演示数据时品牌页同样只展示真实精选 */
+    if (demoVisible()) await ensureBulk();
     const list = visibleProducts().filter((x) => x.brand === name);
     const catMap = {};
     let yMin = 9999, yMax = 0, scoreSum = 0, scoreN = 0;

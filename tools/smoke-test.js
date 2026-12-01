@@ -41,7 +41,9 @@ function makeEl(id) {
     },
     setAttribute(k, v) { el.attrs[k] = String(v); },
     getAttribute(k) { return el.attrs[k] == null ? null : el.attrs[k]; },
-    addEventListener() {},
+    handlers: {},
+    addEventListener(type, fn) { (this.handlers[type] ||= []).push(fn); },
+    fire(type, event) { for (const fn of this.handlers[type] || []) fn(event); },
     appendChild() {},
     closest() { return null; },
     querySelector() { return makeEl(''); },
@@ -107,6 +109,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function main() {
   console.log('══════ 冒烟测试 ══════');
 
+  new Function('window', fs.readFileSync(path.join(ROOT, 'data', 'categories.js'), 'utf8'))(windowStub);
   const manifestCode = fs.readFileSync(path.join(ROOT, 'data', 'manifest.js'), 'utf8');
   new Function('window', manifestCode)(windowStub);
 
@@ -115,7 +118,7 @@ async function main() {
   /* 本地图片覆盖表（N17）与浏览器一致先于模块加载 */
   new Function('window', fs.readFileSync(path.join(ROOT, 'data', 'enrich-local.js'), 'utf8'))(windowStub);
   new Function('window', 'document', 'location', 'localStorage', 'alert', 'console',
-    appCode + '\nwindow.testHooks = {state, DATA, Q, renderCompare, renderFavorites, productImg};')(windowStub, documentStub, locationStub, localStorageStub,
+    appCode + '\nwindow.testHooks = {state, DATA, Q, renderCompare, renderFavorites, renderCompareTray, productImg};')(windowStub, documentStub, locationStub, localStorageStub,
     (m) => { throw new Error('alert: ' + m); }, console);
 
   await sleep(120); // 等待分片异步加载 + boot 完成
@@ -157,6 +160,15 @@ async function main() {
     locationStub.hash = hash;
     try {
       await hashChange();
+      if (hash === '#/categories') {
+        const urls = [...new Set(Array.from(appEl.innerHTML.matchAll(/href="#\/products\?([^"]+)"/g), m => m[1]))];
+        const empty = [];
+        for (const url of urls) {
+          const params = Object.fromEntries(new URLSearchParams(url.replace(/&amp;/g, '&')));
+          if (!(await windowStub.testHooks.Q.search(params)).total) empty.push(url);
+        }
+        ok(urls.length > 0 && !empty.length, '精选导航实查 ' + urls.length + ' 个入口，空结果 ' + empty.length);
+      }
       ok(appEl.innerHTML.indexOf(marker) !== -1, label + '（' + hash + '）渲染正常');
     } catch (e) {
       ok(false, label + '（' + hash + '）渲染异常：' + e.message);
@@ -180,12 +192,54 @@ async function main() {
     ok(row && (row[1].match(/class="best"/g)||[]).length === count, '最低价边界 ' + JSON.stringify(prices));
   }
   h.Q.byIds = orig;
+  h.state.favorites = [];
+  await h.renderFavorites(new URLSearchParams({ids:'missing-product,'+ids[0]}));
+  ok(JSON.stringify(h.state.favorites) === JSON.stringify([ids[0]]), '分享收藏不持久化不存在的 ID');
+  await h.renderCompare(new URLSearchParams({ids:'bad-a,bad-b,bad-c,'+ids[0]}));
+  ok(JSON.stringify(h.state.compare) === JSON.stringify([ids[0]]), '分享对比先验证存在性再限制名额');
+  h.DATA.online = true;
+  const pending = [];
+  h.Q.byIds = () => new Promise((resolve,reject) => pending.push({resolve,reject}));
+  h.state.compare = [ids[0]]; h.renderCompareTray();
+  h.state.compare = [ids[1]]; h.renderCompareTray();
+  pending[1].resolve([all[1]]); await sleep(0);
+  const latest = elRegistry['#compare-tray-items'].innerHTML;
+  pending[0].resolve([all[0]]); await sleep(0);
+  ok(elRegistry['#compare-tray-items'].innerHTML === latest, '对比浮条忽略逆序返回的旧成功响应');
+  h.renderCompareTray(); h.renderCompareTray();
+  pending[3].resolve([all[1]]); await sleep(0);
+  pending[2].reject(new Error('old request')); await sleep(0);
+  ok(elRegistry['#compare-tray-items'].innerHTML === latest, '对比浮条忽略旧请求错误');
+  h.Q.byIds = orig; h.DATA.online = false;
   // 搜索加权逻辑（通过详情页产品名反查）
   locationStub.hash = '#/products?q=' + encodeURIComponent('iPhone');
   await hashChange();
   ok(appEl.innerHTML.indexOf('iPhone') !== -1, '搜索 “iPhone” 命中结果');
 
   console.log('');
+  const signature = async () => { const m = await h.Q.meta(); return JSON.stringify([m.brands, m.categories.map(c => [c.id, c.count, c.leaves]), (await h.Q.brands()).items.map(b => [b.name,b.count])]); };
+  const input = elRegistry['#global-search'], box = elRegistry['#search-suggest'];
+  const press = (key, extra = {}) => input.fire('keydown', {key, preventDefault() {}, ...extra});
+  input.value = 'sony';
+  const oldHash = locationStub.hash;
+  press('Enter', {isComposing:true});
+  ok(locationStub.hash === oldHash, '输入法确认候选词不跳页');
+  const options = [0,1,2].map(i => ({...makeEl('opt-'+i), scrollIntoView() {}}));
+  box.querySelectorAll = () => options; box.hidden = false;
+  press('ArrowUp');
+  ok(input.getAttribute('aria-activedescendant') === 'opt-2', '第一次按上箭头选中末项');
+  let finish; const suggest = h.Q.suggest;
+  h.Q.suggest = () => new Promise(resolve => {finish = resolve;});
+  input.fire('input', {}); await sleep(150); press('Escape');
+  finish([sample]); await sleep(0); h.Q.suggest = suggest;
+  ok(box.hidden && input.getAttribute('aria-expanded') === 'false', 'Escape 后迟到的建议不会重开列表');
+  const before = await signature();
+  h.state.showDemo = true;
+  const opened = await h.Q.brands();
+  ok(opened.items.reduce((n,b) => n+b.count, 0) === h.DATA.meta.total, '直接进入品牌目录也加载启用的样本');
+  await h.Q.search({pageSize:1});
+  h.state.showDemo = false;
+  ok(await signature() === before, '关闭样本后，品牌目录和产品筛选项完全恢复');
   console.log('通过 ' + passed + ' 项，失败 ' + failures.length + ' 项');
   if (failures.length) {
     failures.forEach((f) => console.log('  ✗ ' + f));

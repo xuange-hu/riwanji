@@ -225,7 +225,7 @@ async function renderProducts(query) {
       '<span class="result-count">共 ' + fmtNum(res.total) + ' 个结果</span>' +
       '<span class="spacer"></span>' +
       '<button class="chip' + (demoVisible() ? ' on' : '') + '" data-action="toggle-demo" aria-pressed="' + (demoVisible() ? 'true' : 'false') + '">' +
-      (demoVisible() ? '演示数据：显示中' : '演示数据：已隐藏') + '</button>' +
+      (demoVisible() ? '隐藏合成测试样本' : '显示合成测试样本（非真实产品）') + '</button>' +
     '</div>' +
     body;
 }
@@ -439,12 +439,11 @@ async function renderCompare(query) {
     for (const id of raw) {
       if (seen.has(id)) continue;
       seen.add(id);
-      /* P2-4/P2-5：不再用 DATA.byId[id] 预校验——在线模式 byId 为空、演示轻索引未加载时
-         会被误丢弃。直接接受 id，由 Q.byIds 后续加载并过滤不存在的条目。 */
       ids.push(id);
-      if (ids.length >= CONFIG.COMPARE_MAX) break;
     }
-    state.compare = ids;
+    const valid = await Q.byIds(ids);
+    const existing = new Set(valid.map(p => p.id));
+    state.compare = ids.filter(id => existing.has(id)).slice(0, CONFIG.COMPARE_MAX);
     saveState();
     renderCompareTray();
     /* replaceState 不触发 hashchange：URL 回到干净的 #/compare */
@@ -657,11 +656,11 @@ async function renderFavorites(query) {
      无效 id 不入库（问题 7 同类）；导入后消费 URL 参数，取消收藏不会被反复复活。 */
   if (query && query.get('ids')) {
     const ids = query.get('ids').split(',').map(safeDecode).filter(Boolean);
+    const valid = await Q.byIds([...new Set(ids)]);
+    const existing = new Set(valid.map(p => p.id));
     let changed = false;
     ids.forEach((id) => {
-      /* P2-5：不再用 DATA.byId[id] 预校验（在线/演示未加载时 byId 为空会误丢弃），
-         直接接受 id，Q.byIds 后续加载时会自动过滤不存在的条目 */
-      if (state.favorites.indexOf(id) === -1) { state.favorites.push(id); changed = true; }
+      if (existing.has(id) && state.favorites.indexOf(id) === -1) { state.favorites.push(id); changed = true; }
     });
     if (changed) { saveState(); refreshFavButtons(); }
     try { history.replaceState(null, '', location.pathname + location.search + '#/favorites'); } catch (e) { /* file:// 降级 */ }
@@ -689,16 +688,11 @@ async function renderFavorites(query) {
 
 async function renderCategories() {
   const data = await Q.categories();
-  /* N9：口径单源——分类规模数字取 manifest.stats（实算），不再用手写 tree.stats */
-  const cat = (DATA.meta && DATA.meta.catalog) || {};
-  const groups = data.groups || [];
-  const leafCounts = data.leafCounts || {};
+  const groups = (data.groups || []).map((g) => ({ ...g, bases: (g.bases || []).filter((b) => b.count > 0) })).filter((g) => g.bases.length);
+  const bases = groups.flatMap((g) => g.bases);
   return '' +
     '<div class="page-head"><h1>品类大全</h1><p>' +
-    (cat.groups != null
-      ? (fmtNum(cat.groups) + ' 个大类 · ' + fmtNum(cat.categories) + ' 个有产品收录的品类 · ' +
-         fmtNum(cat.leavesWithProducts) + ' 个细分有产品收录（分类树登记 ' + fmtNum(cat.leaves) + ' 个细分），每一款型号都有独立档案')
-      : '全品类导航') +
+    '当前展示 ' + fmtNum(bases.length) + ' 个品类，共 ' + fmtNum(bases.reduce((n, b) => n + b.count, 0)) + ' 条档案' + (demoVisible() ? '（含合成测试样本）' : '（仅精选产品）') +
     '</p></div>' +
     groups.map((g) =>
       '<section class="cat-group">' +
@@ -880,7 +874,9 @@ async function renderAbout() {
 
 /* ================= 对比浮条 ================= */
 
+let compareTrayRevision = 0;
 function renderCompareTray() {
+  const revision = ++compareTrayRevision;
   const tray = $('#compare-tray');
   const items = $('#compare-tray-items');
   if (!tray || !items) return;
@@ -893,8 +889,9 @@ function renderCompareTray() {
     '<button data-action="cmp" data-id="' + esc(p.id) + '" title="移出对比" aria-label="把 ' + esc(p.name) + ' 移出对比">✕</button></span>';
   if (DATA.online) {
     Q.byIds(ids).then((list) => {
+      if (revision !== compareTrayRevision) return;
       items.innerHTML = list.map(chipOf).join('');
-    }).catch(() => { items.innerHTML = ''; });
+    }).catch(() => { if (revision === compareTrayRevision) items.innerHTML = ''; });
   } else {
     items.innerHTML = ids.map((id) => DATA.byId[id]).filter(Boolean).map(chipOf).join('');
   }

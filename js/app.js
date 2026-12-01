@@ -329,6 +329,8 @@ function bindGlobalEvents() {
 
   /* 问题 33：combobox 状态机——aria-expanded / aria-activedescendant / aria-selected 全程同步 */
   function hideSuggest() {
+    clearTimeout(suggestTimer);
+    ++sugSeq;
     box.hidden = true;
     if (input.setAttribute) input.setAttribute('aria-expanded', 'false');
     if (input.removeAttribute) input.removeAttribute('aria-activedescendant');
@@ -357,7 +359,7 @@ function bindGlobalEvents() {
   function moveSuggest(delta) {
     const items = box.querySelectorAll('.suggest-item');
     if (!items.length || box.hidden) return;
-    sugIndex = (sugIndex + delta + items.length) % items.length;
+    sugIndex = sugIndex < 0 ? (delta < 0 ? items.length - 1 : 0) : (sugIndex + delta + items.length) % items.length;
     items.forEach((el, i) => {
       const on = i === sugIndex;
       el.classList.toggle('active', on);
@@ -374,7 +376,7 @@ function bindGlobalEvents() {
     const seq = ++sugSeq;
     suggestTimer = setTimeout(async () => {
       let hits = [];
-      try { hits = await Q.suggest(q); } catch (err) { hideSuggest(); return; } /* 问题 18：失败不留旧联想 */
+      try { hits = await Q.suggest(q); } catch (err) { if (seq === sugSeq) hideSuggest(); return; } /* 问题 18：失败不留旧联想 */
       if (seq !== sugSeq) return; /* 有更新的输入已发出，丢弃过期响应 */
       if (!hits.length) { hideSuggest(); return; }
       renderSuggest(hits, q);
@@ -388,6 +390,7 @@ function bindGlobalEvents() {
     blurTimer = setTimeout(() => { hideSuggest(); blurTimer = null; }, 180);
   });
   input.addEventListener('keydown', (e) => {
+    if (e.isComposing || e.keyCode === 229) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); moveSuggest(1); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); moveSuggest(-1); }
     else if (e.key === 'Escape') { hideSuggest(); }

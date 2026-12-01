@@ -241,8 +241,11 @@ async function loadBulkIndex(catMeta) {
   const t0 = Date.now();
   const stream = fs.createReadStream(idxPath, { encoding: 'utf8' });
   const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
+  const cap = Number(process.env.RIWANJI_BULK_LIMIT || Infinity);
+  if (!(cap === Infinity || (Number.isSafeInteger(cap) && cap >= 0))) throw new Error('RIWANJI_BULK_LIMIT 必须为非负整数');
   let n = 0;
   for await (const line of rl) {
+    if (n >= cap) break;
     if (!line) continue;
     let p;
     try { p = JSON.parse(line); } catch (e) { continue; }
@@ -329,7 +332,7 @@ function finalize(catMeta) {
   for (const c of CATS) {
     const b = baseById[c.id];
     if (!b) { c.leaves = [{ id: c.id, name: c.name, count: c.count }]; continue; }
-    const leaves = [{ id: b.id, name: b.name, count: counts[b.id] || 0 }];
+    const leaves = [{ id: b.id, name: b.name, count: leafCounts[b.id] || 0 }];
     for (const v of (b.variants || [])) {
       const lid = b.id + '-' + v.slug;
       if (b.cross && b.cross.length) {
@@ -528,24 +531,31 @@ function sortItems(list, sort, dir) {
       return dir * (va - vb);
     });
   }
-  return list.slice().sort(SORTERS[sort] || SORTERS.score);
+  return list.slice().sort(Object.hasOwn(SORTERS, sort) ? SORTERS[sort] : SORTERS.score);
 }
 
-function metaPayload() {
-  return {
+const metaViews = new Map();
+function metaPayload(incDemo) {
+  if (metaViews.has(incDemo)) return metaViews.get(incDemo);
+  const visible = incDemo ? CATS : categoriesPayload(false).groups.flatMap(g => g.bases).filter(c => c.count);
+  const brandCounts = new Map();
+  if (!incDemo) for (const c of visible) for (const b of c.brands) brandCounts.set(b.name, (brandCounts.get(b.name) || 0) + b.count);
+  const payload = {
     total: PRODUCTS.length,
     curated: PRODUCTS.filter((p) => p.source === 'curated').length,
     bulk: PRODUCTS.filter((p) => p.source === 'bulk').length,
     yearMin: YEAR_MIN === 9999 ? null : YEAR_MIN,
     yearMax: YEAR_MAX || null,
-    categories: CATS,
-    brands: BRANDS,
+    categories: incDemo ? visible : visible.map(c => ({ ...c, leaves: c.leaves.filter(l => l.count) })),
+    brands: incDemo ? BRANDS : Array.from(brandCounts).sort((a,b) => b[1]-a[1]).map(e => e[0]),
     tree: {
       groups: TREE.stats.groups,
       bases: TREE.stats.bases,
       leaves: TREE.stats.leaves
     }
   };
+  metaViews.set(incDemo, payload);
+  return payload;
 }
 
 /* 品类树 + 各品类（含细分）的型号数 */
@@ -573,7 +583,7 @@ function categoriesPayload(incDemo) {
         id: b.id, name: b.name, icon: b.icon,
         count: catCounts[b.id] || 0,
         brands: catBrands[b.id] || [],
-        leaves: [{ id: b.id, name: b.name, count: catCounts[b.id] || 0 }]
+        leaves: [{ id: b.id, name: b.name, count: leafCounts[b.id] || 0 }]
           .concat((b.variants || []).map((v) => {
             const lid = b.id + '-' + v.slug;
             const cross = (b.cross || []).map((c) => {
@@ -611,10 +621,12 @@ function homePayload(incDemo) {
     .map((g) => ({ year: g.year, count: g.count, items: g.curated.concat(g.bulk).slice(0, 8), all: g.all }));
 
   const payload = {
-    stats: { total: pool.length, categories: CATS.length, brands: BRANDS.length,
-      yearMin: YEAR_MIN, yearMax: YEAR_MAX,
+    stats: { total: pool.length, curated: metaPayload(incDemo).curated, bulk: metaPayload(incDemo).bulk,
+      categories: metaPayload(incDemo).categories.length, brands: metaPayload(incDemo).brands.length,
+      yearMin: pool.length ? Math.min(...Array.from(byYear.keys())) : null,
+      yearMax: pool.length ? Math.max(...Array.from(byYear.keys())) : null,
       groups: TREE.stats.groups, bases: TREE.stats.bases, leaves: TREE.stats.leaves },
-    categories: CATS, editors: editors, popular: popular, topPerCat: topPerCat, timeline: timeline
+    categories: metaPayload(incDemo).categories, editors: editors, popular: popular, topPerCat: topPerCat, timeline: timeline
   };
   HOME_CACHE.set(incDemo, payload);
   return payload;
@@ -657,7 +669,14 @@ function sendJSON(res, obj, status, cache) {
     'Vary': 'Accept-Encoding'
   }, SEC); /* P3-20：JSON 响应同样带完整 SEC，不再只有 nosniff */
   const ae = String(res.req && res.req.headers['accept-encoding'] || '');
-  if (body.length > 1024 && /\bgzip\b/.test(ae)) {
+  const encodings = new Map(ae.toLowerCase().split(',').map(entry => {
+    const [name, ...params] = entry.trim().split(';');
+    const quality = params.map(p => p.trim()).find(p => p.startsWith('q='));
+    const q = quality === undefined ? 1 : Number(quality.slice(2));
+    return [name, Number.isFinite(q) && q >= 0 && q <= 1 ? q : 0];
+  }));
+  const gzipQuality = encodings.has('gzip') ? encodings.get('gzip') : (encodings.get('*') || 0);
+  if (body.length > 1024 && gzipQuality > 0) {
     const gz = zlib.gzipSync(Buffer.from(body, 'utf8'));
     headers['Content-Encoding'] = 'gzip';
     res.writeHead(status || 200, headers);
@@ -732,7 +751,7 @@ function handleAPI(req, res, url) {
   const p = url.pathname;
   const q = url.searchParams;
 
-  if (p === '/api/meta') return sendJSON(res, metaPayload(), 200, 'public, max-age=300');
+  if (p === '/api/meta') return sendJSON(res, metaPayload(withDemo(q)), 200, 'public, max-age=300');
   if (p === '/api/categories') return sendJSON(res, categoriesPayload(withDemo(q)), 200, 'public, max-age=300');
   if (p === '/api/home') return sendJSON(res, homePayload(withDemo(q)), 200, 'public, max-age=120');
   if (p === '/api/timeline') return sendJSON(res, timelinePayload(withDemo(q)), 200, 'public, max-age=300');
