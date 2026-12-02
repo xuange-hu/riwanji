@@ -251,11 +251,23 @@ async function loadBulkIndex(catMeta) {
     try { p = JSON.parse(line); } catch (e) { continue; }
     p.categoryName = p.catName || (catMeta.get(p.category) || {}).name || p.category;
     p.source = 'bulk';
+    coerceScores(p); /* 旧 generate-bulk 产出的 score/userScore 是 toFixed 字符串，统一数值化 */
     PRODUCTS.push(p);
     n++;
     if (n % 250000 === 0) console.log('  … 索引已载入 ' + n.toLocaleString() + ' 条');
   }
   return { count: n, ms: Date.now() - t0 };
+}
+
+/* 评分字段数值化：旧 generate-bulk.js 的 one() 输出 toFixed 字符串，
+   前端 fmtScore 只认 number（否则详情/卡片显示 –），排序与校验同样依赖数值语义 */
+function coerceScores(p) {
+  if (!p || typeof p !== 'object') return p;
+  const s = Number(p.score);
+  if (Number.isFinite(s)) p.score = s;
+  const u = Number(p.userScore);
+  if (Number.isFinite(u)) p.userScore = u;
+  return p;
 }
 
 function hydrate(rec) {
@@ -274,6 +286,7 @@ function hydrate(rec) {
           const buf = Buffer.alloc(rec.len);
           fs.readSync(fd, buf, 0, rec.len, rec.off);
           full = JSON.parse(buf.toString('utf8'));
+          coerceScores(full); /* 详情分片同样可能存字符串评分 */
           DETAIL_CACHE.set(rec.id, full);
           if (DETAIL_CACHE.size > 4096) DETAIL_CACHE.delete(DETAIL_CACHE.keys().next().value);
         }

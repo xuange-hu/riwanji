@@ -20,6 +20,19 @@
       assert.equal(b.count, found.total, '品牌数量 ' + b.name + ' demo=' + demo);
     }
   }
+  /* 评分字段数值契约：bulk 旧数据曾存 toFixed 字符串，前端 fmtScore 只认 number（显示 –） */
+  for (const demo of [0, 1]) {
+    const bb = await g('/api/search?demo=' + demo + '&source=bulk&pageSize=3');
+    if (demo === 1) assert.ok(bb.items.length > 0, 'demo=1 应能查到 bulk 样本');
+    for (const it of bb.items) {
+      assert.equal(typeof it.score, 'number', 'bulk score 数值类型 demo=' + demo + ' id=' + it.id);
+      assert.equal(typeof it.userScore, 'number', 'bulk userScore 数值类型 demo=' + demo + ' id=' + it.id);
+    }
+    if (bb.items.length) {
+      const bd = await g('/api/product/' + encodeURIComponent(bb.items[0].id));
+      assert.equal(typeof bd.score, 'number', 'bulk 详情 score 数值类型 demo=' + demo);
+    }
+  }
   const m = await g('/api/meta');
   console.log('meta: total=' + m.total.toLocaleString(), 'curated=' + m.curated, 'bulk=' + m.bulk.toLocaleString(),
     '大类=' + m.tree.groups, '品类=' + m.tree.bases, '细分=' + m.tree.leaves, '品牌=' + m.brands.length);
@@ -66,7 +79,7 @@
   let ok = 0, bad = 0;
   for (const it of big.items) {
     const full = await g('/api/product/' + it.id);
-    if (full && full.specs && full.review && full.pros) ok++; else bad++;
+    if (full && full.specs && full.review && full.pros && typeof full.score === 'number') ok++; else bad++;
   }
   console.log('按年份排序的详情抽查: ok=' + ok + ' bad=' + bad);
   assert.equal(bad, 0);

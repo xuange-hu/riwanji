@@ -43,7 +43,7 @@ const rnd = mulberry32(20240101);
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
 const randInt = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
 const jitter = (base, spread) => base + Math.round((rnd() * 2 - 1) * spread);
-const one = (n) => (Math.round(n * 10) / 10).toFixed(1);
+const one = (n) => Math.round(n * 10) / 10; /* 数值而非 toFixed 字符串：score/userScore 必须是 number（fmtScore/排序/校验依赖） */
 
 function tier(year) {
   if (year < 2002) return 0;
@@ -736,9 +736,11 @@ async function main() {
       const score = one(Math.max(5, Math.min(9.8, 7 + t * 0.35 + (rnd() - 0.5) * 1.2)));
       const userScore = one(Math.max(5, Math.min(9.9, parseFloat(score) + (rnd() - 0.5) * 0.9)));
       const pros = [pick(conf.pros), pick(conf.pros), pick(conf.pros)].filter((v, i, a) => a.indexOf(v) === i);
-      while (pros.length < 3) pros.push(pick(conf.pros));
+      for (let g = 0; pros.length < 3 && g < 40; g++) { const x = pick(conf.pros); if (pros.indexOf(x) === -1) pros.push(x); }
+      while (pros.length < 3) pros.push(conf.pros[pros.length % conf.pros.length]);
       const cons = [pick(conf.cons), pick(conf.cons)].filter((v, i, a) => a.indexOf(v) === i);
-      while (cons.length < 2) cons.push(pick(conf.cons));
+      for (let g = 0; cons.length < 2 && g < 40; g++) { const x = pick(conf.cons); if (cons.indexOf(x) === -1) cons.push(x); }
+      while (cons.length < 2) cons.push(conf.cons[cons.length % conf.cons.length]);
 
       const id = 'b-' + leaf.id + '-' + String(n).padStart(7, '0');
       const tags = [leaf.baseName, leaf.variant || leaf.groupName, pick(conf.features), pick(conf.features), '演示'].filter((v, i, a) => a.indexOf(v) === i);

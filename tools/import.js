@@ -99,13 +99,22 @@ function jsonlToProduct(obj) {
 }
 
 function validateProduct(p, at) {
+  /* 与 tools/validate.js 的 REQUIRED_FIELDS 契约对齐：import 放行的行必须能过 validate，
+     否则"导入成功 → validate 报错"管线撕裂。NaN 的 typeof 也是 number，用 isFinite 拦。 */
   const errs = [];
   if (!p.id) errs.push(at + '：缺 id');
   if (!p.name) errs.push(at + '：缺 name');
   if (!p.brand) errs.push(at + '：缺 brand');
-  if (!p.year) errs.push(at + '：缺 year');
+  if (typeof p.year !== 'number' || !Number.isFinite(p.year)) errs.push(at + '：year 不是数值');
+  if (p.tags == null) errs.push(at + '：缺 tags');
+  if (p.summary == null) errs.push(at + '：缺 summary');
   if (!Array.isArray(p.specs) || !p.specs.length) errs.push(at + '：specs 为空');
-  if (typeof p.score !== 'number') errs.push(at + '：score 不是数值');
+  if (!Array.isArray(p.scores)) errs.push(at + '：scores 不是数组');
+  if (typeof p.score !== 'number' || !Number.isFinite(p.score)) errs.push(at + '：score 不是数值');
+  if (typeof p.userScore !== 'number' || !Number.isFinite(p.userScore)) errs.push(at + '：userScore 不是数值');
+  if (p.pros == null) errs.push(at + '：缺 pros');
+  if (p.cons == null) errs.push(at + '：缺 cons');
+  if (!p.review || typeof p.review !== 'object') errs.push(at + '：缺 review');
   return errs;
 }
 
@@ -120,6 +129,7 @@ function main() {
   const icon = args.icon || '📦';
   const products = [];
   const errors = [];
+  let hardErrors = 0; /* 校验失败的行绝不入库（此前只记录错误仍写文件，NaN score 会序列化成 null 污染数据） */
 
   args.inputs.forEach((file) => {
     const ext = path.extname(file).toLowerCase();
@@ -131,10 +141,12 @@ function main() {
         try {
           const p = jsonlToProduct(JSON.parse(t));
           p.category = args.category;
-          errors.push.apply(errors, validateProduct(p, path.basename(file) + ':' + (i + 1)));
+          const errs = validateProduct(p, path.basename(file) + ':' + (i + 1));
+          if (errs.length) { errors.push.apply(errors, errs); hardErrors++; return; }
           products.push(p);
         } catch (e) {
           errors.push(path.basename(file) + ':' + (i + 1) + ' JSON 解析失败 — ' + e.message);
+          hardErrors++;
         }
       });
     } else if (ext === '.csv') {
@@ -143,11 +155,13 @@ function main() {
       lines.slice(1).forEach((line, i) => {
         const p = csvToProduct(splitCsvLine(line), header);
         p.category = args.category;
-        errors.push.apply(errors, validateProduct(p, path.basename(file) + ':' + (i + 2)));
+        const errs = validateProduct(p, path.basename(file) + ':' + (i + 2));
+        if (errs.length) { errors.push.apply(errors, errs); hardErrors++; return; }
         products.push(p);
       });
     } else {
       errors.push(file + '：不支持的格式（仅 .jsonl / .ndjson / .csv）');
+      hardErrors++;
     }
   });
 
@@ -162,10 +176,10 @@ function main() {
   if (errors.length) {
     console.error('校验发现 ' + errors.length + ' 个问题：');
     errors.slice(0, 40).forEach((e) => console.error('  ✗ ' + e));
-    if (errors.some((e) => e.indexOf('缺 ') !== -1 || e.indexOf('为空') !== -1)) {
-      console.error('已中止导入。');
-      process.exit(1);
-    }
+  }
+  if (hardErrors) {
+    console.error('已中止导入（' + hardErrors + ' 行未通过校验，未写任何文件；重复 id 丢弃不计入）。');
+    process.exit(1);
   }
 
   const outRel = args.out || ('data/gen/' + args.category + '-import-' + Date.now() + '.js');

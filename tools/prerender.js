@@ -41,13 +41,18 @@ const EPOCH_MS = Date.UTC(2026, 10, 21, 0, 0, 0);
 function resolveContentDate() {
   const env = process.env.SOURCE_DATE_EPOCH;
   if (env && /^\d+$/.test(env)) return new Date(Number(env) * 1000);
-  try {
-    const out = require('child_process')
-      .execSync('git log -1 --format=%cI', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] })
-      .toString().trim();
-    const d = new Date(out);
-    if (!isNaN(d.getTime())) return d;
-  } catch (_) { /* 无 git / 权限不足：走兜底 */ }
+  /* root 源码目录不是 git 仓库（git 仓库在 dist/），两个位置都试：
+     语义上取「内容最后变更时间」，任一仓库的 HEAD 提交日期即内容日期 */
+  for (const cwd of [ROOT, DIST]) {
+    try {
+      const out = require('child_process')
+        .execSync('git log -1 --format=%cI', { cwd: cwd, stdio: ['ignore', 'pipe', 'ignore'] })
+        .toString().trim();
+      const d = new Date(out);
+      if (!isNaN(d.getTime())) return d;
+    } catch (_) { /* 无 git / 权限不足：继续下一个候选 */
+    }
+  }
   return new Date(EPOCH_MS);
 }
 const CONTENT_DATE = resolveContentDate();
@@ -312,7 +317,7 @@ function main() {
     '\n</channel></rss>\n';
   fs.writeFileSync(path.join(DIST, 'feed.xml'), rss, 'utf8');
 
-  /* 站点地址统一改写（问题 55）：robots.txt 与 index.html 里的硬编码官方地址随 SITE_URL 走，
+  /* 站点地址统一改写（问题 55）：robots.txt / index.html / 404.html 里的硬编码官方地址随 SITE_URL 走，
      自定义域名/Gitee 部署后 SEO 归属不再指向别的站点 */
   {
     const robotsPath = path.join(DIST, 'robots.txt');
@@ -321,12 +326,16 @@ function main() {
       r = r.replace(/^Sitemap:.*$/m, 'Sitemap: ' + SITE + 'sitemap.xml');
       fs.writeFileSync(robotsPath, r, 'utf8');
     }
-    const idxPath = path.join(DIST, 'index.html');
-    if (fs.existsSync(idxPath)) {
+    [path.join(DIST, 'index.html'), path.join(DIST, '404.html')].forEach((idxPath) => {
+      if (!fs.existsSync(idxPath)) return;
       let h = fs.readFileSync(idxPath, 'utf8');
+      /* 幂等改写：先按文件当前 canonical 基址清掉上一次 SITE_URL 的残留，
+         再替换官方常量——否则自定义域名跑过一次后，重跑默认 SITE 无法还原 */
+      const prev = (h.match(/<link rel="canonical" href="([^"]+)"/) || [])[1] || '';
+      if (prev) h = h.split(prev).join(SITE);
       h = h.split('https://xuange-hu.github.io/riwanji/').join(SITE);
       fs.writeFileSync(idxPath, h, 'utf8');
-    }
+    });
   }
 
   console.log('prerender：' + products.length + ' 个精选产品页 → dist/p/，sitemap ' + urls.length + ' 条，feed 30 条，SITE=' + SITE);
