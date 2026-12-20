@@ -1,7 +1,7 @@
 # 由 tools/build-dist.js 生成：供 Nginx / Cloudflare 等承载层读取
 # GitHub Pages / Gitee Pages 不识别本文件，需在 HTML 中用 meta CSP 兜底
 /*
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://gips0.baidu.com https://gips1.baidu.com https://gips2.baidu.com https://gips3.baidu.com https://img0.baidu.com https://img1.baidu.com https://img2.baidu.com https://b0.bdstatic.com https://pic.rmb.bdstatic.com https://ci.xiaohongshu.com https://sns-img-bd.xhscdn.com https://sns-img-hw.xhscdn.com https://sns-img-qc.xhscdn.com https://a.smzdm.com https://am.smzdm.com https://qna.smzdm.com https://qnam.smzdm.com https://a.zdmimg.com https://am.zdmimg.com https://2c.zol-img.com.cn https://article-fd.zol-img.com.cn https://doc-fd.zol-img.com.cn https://newbbs-fd.zol-img.com.cn https://fdn2.gsmarena.com https://img.pconline.com.cn https://img2.pconline.com.cn https://img4.pconline.com.cn https://pic.nximg.cn; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   X-Content-Type-Options: nosniff

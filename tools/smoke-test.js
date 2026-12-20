@@ -196,7 +196,9 @@ async function main() {
   await h.renderFavorites(new URLSearchParams({ids:'missing-product,'+ids[0]}));
   ok(JSON.stringify(h.state.favorites) === JSON.stringify([ids[0]]), '分享收藏不持久化不存在的 ID');
   await h.renderCompare(new URLSearchParams({ids:'bad-a,bad-b,bad-c,'+ids[0]}));
-  ok(JSON.stringify(h.state.compare) === JSON.stringify([ids[0]]), '分享对比先验证存在性再限制名额');
+  ok(JSON.stringify(h.state.compare) === JSON.stringify([ids[0],ids[1]]), '分享对比合并语义：无效 ID 不入库，本地清单不被清空');
+  await h.renderCompare(new URLSearchParams({ids:ids[2]+','+ids[3]}));
+  ok(JSON.stringify(h.state.compare) === JSON.stringify([ids[2],ids[3],ids[0]]), '分享对比名额：新条目优先占位，本地存量补位，截断至上限 3');
   h.DATA.online = true;
   const pending = [];
   h.Q.byIds = () => new Promise((resolve,reject) => pending.push({resolve,reject}));

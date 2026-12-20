@@ -429,9 +429,10 @@ function renderUserReviews(p) {
 /* ================= 页面：对比 ================= */
 
 async function renderCompare(query) {
-  /* 分享链接导入（问题 30，6/7 修语义）：#/compare?ids=a,b,c 精确还原组合。
-     ids 替换本地列表（去无效/去重/限上限，无效 id 不占名额）；
-     导入后消费掉 URL 参数，之后删除/清空只改本地状态，不会被 URL 反复复活。 */
+  /* 分享链接导入（问题 30，6/7 修语义 + 本轮修复数据丢失）：#/compare?ids=a,b,c。
+     与收藏页一致采用合并语义——分享 id 追加进本地清单（去无效/去重/限上限），
+     本地已有条目一律保留；此前是替换语义，打开一份失效或不同的分享链接会
+     直接清空用户本地对比清单，属于不可逆的数据丢失。 */
   if (query && query.get('ids')) {
     const raw = query.get('ids').split(',').map(safeDecode).filter(Boolean);
     const seen = new Set();
@@ -443,9 +444,19 @@ async function renderCompare(query) {
     }
     const valid = await Q.byIds(ids);
     const existing = new Set(valid.map(p => p.id));
-    state.compare = ids.filter(id => existing.has(id)).slice(0, CONFIG.COMPARE_MAX);
-    saveState();
-    renderCompareTray();
+    const local = state.compare.filter(Boolean);
+    const added = [];
+    ids.forEach((id) => {
+      if (existing.has(id) && local.indexOf(id) === -1) { local.push(id); added.push(id); }
+    });
+    if (added.length) {
+      /* 名额不够时新条目优先、本地存量补位：分享内容必然可见，本地条目
+         在剩余名额内保留（此前按 local 顺序截断，满 3 条时分享链接完全失效） */
+      const keep = local.filter(id => added.indexOf(id) === -1);
+      state.compare = added.concat(keep).slice(0, CONFIG.COMPARE_MAX);
+      saveState();
+      renderCompareTray();
+    }
     /* replaceState 不触发 hashchange：URL 回到干净的 #/compare */
     try { history.replaceState(null, '', location.pathname + location.search + '#/compare'); } catch (e) { /* file:// 降级 */ }
   }

@@ -661,8 +661,15 @@ const zlib = require('zlib');
    - frame-ancestors 'none' 比 X-Frame-Options 更强，防点击劫持；
    - upgrade-insecure-requests 强制升级混合内容；
    - base-uri 'none' 杜绝 <base> 劫持相对 URL。
-   ⚠ 此 CSP 须与 tools/build-dist.js 生成的 dist/_headers 保持一致。 */
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests";
+   ⚠ 此 CSP 须与 tools/build-dist.js 生成的 dist/_headers 保持一致。
+   ⚠ img-src 必须包含白名单全部域名：重定向目标是第三方图床，
+     CSP 不放行则浏览器整体拦截重定向图片。白名单唯一来源为 img-hosts.js。 */
+const { imageHostsCSP, safeImageRedirect } = require('./img-hosts.js');
+/* 图片 302 目标白名单（IMG_REDIRECT_HOSTS 定义于共享模块 img-hosts.js，
+   与 build-dist.js 的 CSP 同源，避免两边维护分叉。
+   ⚠ img-src 必须包含白名单全部域名：重定向目标是第三方图床，
+     CSP 不放行则浏览器整体拦截重定向图片（302 通道形同虚设）。 */
+const CSP = "default-src 'self'; img-src 'self' data: " + imageHostsCSP() + "; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests";
 const SEC = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -706,22 +713,10 @@ function sendJSON(res, obj, status, cache) {
 function badRequest(res) { return sendJSON(res, { error: 'bad request' }, 400); }
 function safeDecode(s) { try { return decodeURIComponent(s); } catch (e) { return null; } }
 
-/* P2-18：图片 302 目标白名单——只允许 https + 已知图床域名，
-   否则回退本地 SVG 海报，杜绝以图片 URL 作开放重定向跳任意第三方。 */
-const IMG_REDIRECT_HOSTS = new Set([
-  'gips0.baidu.com', 'gips1.baidu.com', 'gips2.baidu.com', 'gips3.baidu.com',
-  'img0.baidu.com', 'img1.baidu.com', 'img2.baidu.com', 'b0.bdstatic.com', 'pic.rmb.bdstatic.com',
-  'ci.xiaohongshu.com', 'sns-img-bd.xhscdn.com', 'sns-img-hw.xhscdn.com', 'sns-img-qc.xhscdn.com',
-  'a.smzdm.com', 'am.smzdm.com', 'qna.smzdm.com', 'qnam.smzdm.com', 'a.zdmimg.com', 'am.zdmimg.com',
-  '2c.zol-img.com.cn', 'article-fd.zol-img.com.cn', 'doc-fd.zol-img.com.cn', 'newbbs-fd.zol-img.com.cn',
-  'fdn2.gsmarena.com', 'img.pconline.com.cn', 'img2.pconline.com.cn', 'img4.pconline.com.cn', 'pic.nximg.cn'
-]);
-function safeImageRedirect(u) {
-  try {
-    const x = new URL(u);
-    return x.protocol === 'https:' && IMG_REDIRECT_HOSTS.has(x.hostname.toLowerCase());
-  } catch (e) { return false; }
-}
+/* P2-18：图片 302 目标白名单与安全判定由共享模块 img-hosts.js 提供
+   （safeImageRedirect 已 require），此处仅说明语义——
+   只允许 https + 已知图床域名，否则回退本地 SVG 海报，
+   杜绝以图片 URL 作开放重定向跳任意第三方。 */
 
 /* 静态资源缓存策略：图片等指纹型资产长缓存；html/js/css/数据文件无指纹名 → no-cache 走 ETag 协商（问题 46） */
 function serveStatic(req, res, urlPath) {

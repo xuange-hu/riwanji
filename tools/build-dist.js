@@ -25,9 +25,11 @@ const DIST = path.join(ROOT, 'dist');
 const TOOLS = path.join(ROOT, 'tools');
 const PACK_TOOLS = process.env.BUILD_PACK_TOOLS !== '0'; /* P2-35：默认保留，=0 关闭 */
 
-/* P1-3①：与 tools/serve.js 的 CSP 保持一致。GitHub Pages / Gitee Pages 不读 _headers，
+/* P1-3①：与 tools/serve.js 的 CSP 保持一致（共用 img-hosts.js 白名单，
+   两边同源防止分叉）。GitHub Pages / Gitee Pages 不读 _headers，
    该文件供 Nginx / Cloudflare 等承载层使用；Pages 侧靠 HTML meta CSP 兜底（主代理处理）。 */
-const CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests";
+const { imageHostsCSP } = require(path.join(TOOLS, 'img-hosts.js'));
+const CSP = "default-src 'self'; img-src 'self' data: " + imageHostsCSP() + "; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests";
 
 function cp(from, to) {
   fs.mkdirSync(path.dirname(to), { recursive: true });
