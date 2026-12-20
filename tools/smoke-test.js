@@ -118,7 +118,7 @@ async function main() {
   /* 本地图片覆盖表（N17）与浏览器一致先于模块加载 */
   new Function('window', fs.readFileSync(path.join(ROOT, 'data', 'enrich-local.js'), 'utf8'))(windowStub);
   new Function('window', 'document', 'location', 'localStorage', 'alert', 'console',
-    appCode + '\nwindow.testHooks = {state, DATA, Q, renderCompare, renderFavorites, renderCompareTray, productImg};')(windowStub, documentStub, locationStub, localStorageStub,
+    appCode + '\nwindow.testHooks = {state, DATA, Q, renderCompare, renderFavorites, renderCompareTray, renderBrands, productImg};')(windowStub, documentStub, locationStub, localStorageStub,
     (m) => { throw new Error('alert: ' + m); }, console);
 
   await sleep(120); // 等待分片异步加载 + boot 完成
@@ -246,6 +246,13 @@ async function main() {
   await h.Q.search({pageSize:1});
   h.state.showDemo = false;
   ok(await signature() === before, '关闭样本后，品牌目录和产品筛选项完全恢复');
+  /* 深链 #/brands 且 DATA.meta 未预热（在线模式首屏直达，无首页预热）：
+     renderBrands 不能直接读 DATA.meta.total，否则 TypeError 白屏 */
+  const metaBackup = h.DATA.meta;
+  h.DATA.meta = null;
+  const brandsHtml = await h.renderBrands(new URLSearchParams());
+  ok(typeof brandsHtml === 'string' && brandsHtml.indexOf('品牌专区') !== -1, 'DATA.meta 未预热时品牌目录页不崩溃');
+  h.DATA.meta = metaBackup;
   console.log('通过 ' + passed + ' 项，失败 ' + failures.length + ' 项');
   if (failures.length) {
     failures.forEach((f) => console.log('  ✗ ' + f));

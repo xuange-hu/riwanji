@@ -1,5 +1,4 @@
 # 日理万机 · 数码产品百科全书
-[![ci](https://github.com/xuange-hu/riwanji/actions/workflows/ci.yml/badge.svg)](https://github.com/xuange-hu/riwanji/actions/workflows/ci.yml)
 
 > 数码产品百科：静态版 10,346 个产品 / 657 品牌 / 106 品类（在线服务版规划中）。
 > 参数为公开资料编辑整理 · 每产品 ≥3 图 · 测评索引 · 品牌细分 · 横向对比 · 产品时间线。

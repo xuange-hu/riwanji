@@ -750,6 +750,14 @@ async function renderBrands(query) {
   const data = await Q.brands();
   let items = data.items || [];
   const cat = (DATA.meta && DATA.meta.catalog) || {};
+  /* 全库产品数兜底：DATA.meta 初始为 null，在线模式下 Q.brands/Q.meta 都不回写它，
+     深链 #/brands 未经过首页预热时直接读 DATA.meta.total 会抛 TypeError 白屏。
+     此处按需自取 meta，静态/在线双模式都稳健。 */
+  let meta = DATA.meta;
+  if (!meta || meta.total == null) {
+    try { meta = await Q.meta(); } catch (e) { meta = {}; }
+  }
+  const totalShown = meta && meta.total != null ? meta.total : (data.total || 0);
   /* 品牌目录搜索 + 分页（问题 26）：657 张卡一次渲染 DOM/滚动成本过高 */
   const bq = ((query && query.get('bq')) || '').trim();
   if (bq) {
@@ -764,7 +772,7 @@ async function renderBrands(query) {
     '<div class="page-head"><h1>品牌专区</h1><p>' +
     '全库 ' + fmtNum(cat.brands != null ? cat.brands : (data.total || 0)) + ' 个品牌（含演示样本），当前显示 ' +
     fmtNum(items.length) + ' 个' + (demoVisible() ? '' : '真实') + '品牌，按收录型号数排序，覆盖 ' +
-    fmtNum(DATA.meta.total) + ' 款产品档案。点击进入品牌专属档案。</p></div>' +
+    fmtNum(totalShown) + ' 款产品档案。点击进入品牌专属档案。</p></div>' +
     '<div class="toolbar">' +
       /* P2-24：输入框补可访问名称 */
       '<input id="brand-filter" type="search" placeholder="输入品牌名筛选，回车生效……" value="' + esc(bq) + '" aria-label="按品牌名筛选" ' +
