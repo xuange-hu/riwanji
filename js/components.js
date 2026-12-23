@@ -103,7 +103,7 @@ function productImg(p, alt) {
   const m = local && window.DB_IMG_META && window.DB_IMG_META[local[1]];
   const responsive = m && m.src === src && m.w > 400 && m.w >= m.h
     ? ' srcset="' + esc(m.thumb) + ' 400w, ' + esc(src) + ' ' + m.w + 'w" sizes="(max-width: 600px) 48vw, 300px"' : '';
-  return '<img loading="lazy" width="' + (m ? m.w : 640) + '" height="' + (m ? m.h : 480) + '"' + responsive + ' src="' + esc(src) + '" alt="' + esc(alt || p.name) + '" ' +
+  return '<img loading="lazy" width="' + (m ? m.w : 640) + '" height="' + (m ? m.h : 480) + '"' + responsive + ' src="' + esc(src) + '" alt="' + esc(alt || p.name || '产品图片') + '" ' +
     'data-pid="' + esc(String(p.id)) + '" />';
 }
 
@@ -113,7 +113,7 @@ function productGallery(p) {
   cacheProduct(String(p.id), p);
   return '<div class="gallery" data-pid="' + esc(String(p.id)) + '">' +
     '<div class="gallery-main">' +
-      '<img id="gallery-main-img" loading="lazy" width="640" height="480" src="' + esc(imgs[0]) + '" alt="' + esc(p.name) + '" ' +
+      '<img id="gallery-main-img" loading="lazy" width="640" height="480" src="' + esc(imgs[0]) + '" alt="' + esc(p.name || '产品图片') + '" ' +
       'data-pid="' + esc(String(p.id)) + '" />' +
       '<span class="gallery-count">' + imgs.length + ' 图</span>' +
     '</div>' +
@@ -121,7 +121,7 @@ function productGallery(p) {
       imgs.map((src, i) =>
         '<img class="gallery-thumb' + (i === 0 ? ' active' : '') + '" loading="lazy" width="144" height="144" src="' + esc(src) + '" ' +
         'role="button" tabindex="0" aria-label="查看第 ' + (i + 1) + ' 张图"' + (i === 0 ? ' aria-current="true"' : '') + ' ' +
-        'data-action="gallery-thumb" data-src="' + esc(src) + '" alt="' + esc(p.name) + ' 图' + (i + 1) + '" ' +
+        'data-action="gallery-thumb" data-src="' + esc(src) + '" alt="' + esc(p.name || '产品') + ' 图' + (i + 1) + '" ' +
         'data-pid="' + esc(String(p.id)) + '" />').join('') +
     '</div>' +
   '</div>';
@@ -152,11 +152,11 @@ function productCard(p) {
     '<div class="card product-card" data-link="#/product/' + esc(p.id) + '">' +
       '<div class="pc-cover">' +
         productImg(p, p.name) +
-        '<div class="pc-year">' + esc(p.year) + '</div>' +
+        '<div class="pc-year">' + (p.year != null ? esc(p.year) : '') + '</div>' +
       '</div>' +
       '<div class="pc-body">' +
-        '<h3 class="pc-name"><a class="pc-link" href="#/product/' + esc(p.id) + '">' + hlText(p.name) + '</a></h3>' +
-        '<div class="pc-brand">' + hlText(p.brand) + demo + '</div>' +
+      '<h3 class="pc-name"><a class="pc-link" href="#/product/' + esc(p.id) + '">' + hlText(p.name || '未命名产品') + '</a></h3>' +
+      '<div class="pc-brand">' + hlText(p.brand || '未知品牌') + demo + '</div>' +
         '<div class="pc-summary">' + esc(p.summary) + '</div>' +
         '<div class="pc-scores">' + scoreChips + '</div>' +
         '<div class="pc-foot">' +

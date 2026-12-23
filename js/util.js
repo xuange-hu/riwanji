@@ -29,8 +29,8 @@ const safeUrl = (u) => {
     return '#';
   } catch (e) { return '#'; }
 };
-const fmtScore = (n) => (typeof n === 'number' ? n.toFixed(1) : '–');
-const fmtNum = (n) => (typeof n === 'number' ? n.toLocaleString('en-US') : String(n));
+const fmtScore = (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(1) : '–');
+const fmtNum = (n) => (typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-US') : (n == null || (typeof n === 'number' && !Number.isFinite(n)) ? '' : String(n)));
 /* 本地日期 YYYY-MM-DD（问题 69）：toISOString 是 UTC，中国凌晨 0–8 点会显示前一天 */
 function localDate(d) {
   const x = d || new Date();

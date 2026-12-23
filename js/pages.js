@@ -38,9 +38,9 @@ async function renderHome() {
 
   const catCards = (data.categories || []).slice(0, 12).map((c) =>
     '<a class="card cat-card" href="#/products?cat=' + esc(c.id) + '">' +
-      '<span class="cat-icon" aria-hidden="true">' + esc(c.icon) + '</span>' +
-      '<h3>' + esc(c.name) + '</h3>' +
-      '<p>' + esc(c.description) + '</p>' +
+      '<span class="cat-icon" aria-hidden="true">' + esc(c.icon || '📦') + '</span>' +
+      '<h3>' + esc(c.name || '未命名品类') + '</h3>' +
+      '<p>' + esc(c.description || '暂无介绍') + '</p>' +
       '<span class="badge accent">' + fmtNum(c.count) + ' 款产品</span>' +
     '</a>').join('');
 
@@ -61,11 +61,11 @@ async function renderHome() {
     '</div>';
 
   const timelinePreview = '<div class="timeline">' + (data.timeline || []).slice(0, 3).map((g) =>
-    '<div class="tl-year"><h3>' + esc(g.year) + '</h3><div class="tl-items">' +
+    '<div class="tl-year"><h3>' + esc(g.year != null ? g.year : '年份未知') + '</h3><div class="tl-items">' +
     (g.items || []).slice(0, 6).map((p) =>
       '<a class="tl-item" href="#/product/' + esc(p.id) + '">' +
         '<span class="tl-emoji" aria-hidden="true">' + catIconOf(p) + '</span>' +
-        '<span><b>' + esc(p.name) + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</b><span>' + esc(p.brand) + ' · ' + esc(p.categoryName || '') + '</span></span>' +
+        '<span><b>' + esc(p.name || '未命名产品') + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</b><span>' + esc(p.brand || '未知品牌') + ' · ' + esc(p.categoryName || '') + '</span></span>' +
       '</a>').join('') +
     '</div></div>').join('') + '</div>';
 
@@ -83,7 +83,7 @@ async function renderHome() {
         '<div class="stat"><b>' + fmtNum(st.curated != null ? st.curated : st.total) + '</b><span>真实精选</span></div>' +
         '<div class="stat"><b>' + fmtNum(st.leaves != null ? st.leaves : st.categories) + '</b><span>细分品类</span></div>' +
         '<div class="stat"><b>' + fmtNum(st.brands) + '</b><span>品牌</span></div>' +
-        '<div class="stat"><b>' + esc(st.yearMin) + '–' + esc(st.yearMax) + '</b><span>年份跨度</span></div>' +
+        '<div class="stat"><b>' + esc(st.yearMin != null ? st.yearMin : '—') + '–' + esc(st.yearMax != null ? st.yearMax : '—') + '</b><span>年份跨度</span></div>' +
       '</div>' +
       '<div class="demo-bar muted">演示（合成）数据 ' + fmtNum(st.bulk || 0) + ' 条（品牌/年份统计含演示样本），当前' +
         (demoVisible() ? '已显示' : '已隐藏') +
@@ -136,7 +136,7 @@ async function emptyWithSuggest(q) {
     if (sugs.length) {
       extra += '<div class="empty-suggest"><p class="muted">换个词试试：</p>' +
         /* P3-32：装饰 emoji 隔离读屏 */
-        sugs.map((s) => '<a class="chip" href="#/product/' + esc(s.id) + '"><span aria-hidden="true">' + catIconOf(s) + '</span> ' + esc(s.name) + '</a>').join('') + '</div>';
+        sugs.map((s) => '<a class="chip" href="#/product/' + esc(s.id) + '"><span aria-hidden="true">' + catIconOf(s) + '</span> ' + esc(s.name || '未命名') + '</a>').join('') + '</div>';
     }
     if (/[一-龥]/.test(q) && /[a-z0-9]/i.test(q)) {
       const splitQ = q.replace(/([一-龥])([a-z0-9])/gi, '$1 $2').replace(/([a-z0-9])([一-龥])/gi, '$1 $2');
@@ -166,7 +166,7 @@ async function renderProducts(query) {
   const catChips = ['<button class="chip' + (cat || leaf ? '' : ' on') + '" data-filter="cat" data-value="" aria-pressed="' + (cat || leaf ? 'false' : 'true') + '">全部品类</button>']
     .concat(cats.map((c) =>
       '<button class="chip' + (cat === c.id && !leaf ? ' on' : '') + '" data-filter="cat" data-value="' + esc(c.id) + '" aria-pressed="' + (cat === c.id && !leaf ? 'true' : 'false') + '">' +
-      esc(c.icon) + ' ' + esc(c.name) + '</button>')).join('');
+      esc(c.icon || '📦') + ' ' + esc(c.name || '未命名') + '</button>')).join('');
 
   /* 当前品类下的细分叶子筛选 */
   let leafChips = '';
@@ -176,7 +176,7 @@ async function renderProducts(query) {
       ['<button class="chip' + (leaf ? '' : ' on') + '" data-filter="leaf" data-value="" aria-pressed="' + (leaf ? 'false' : 'true') + '">全部细分</button>']
       .concat(curCat.leaves.map((l) =>
         '<button class="chip' + (leaf === l.id ? ' on' : '') + '" data-filter="leaf" data-value="' + esc(l.id) + '" aria-pressed="' + (leaf === l.id ? 'true' : 'false') + '">' +
-        esc(l.name) + ' <span class="muted">' + fmtNum(l.count) + '</span></button>')).join('') +
+        esc(l.name || '未命名细分') + ' <span class="muted">' + fmtNum(l.count || 0) + '</span></button>')).join('') +
       '</div>';
   }
 
@@ -254,21 +254,21 @@ async function renderProduct(id) {
     '<nav class="breadcrumb" aria-label="面包屑">' +
       '<a href="#/">首页</a><span class="sep" aria-hidden="true">/</span>' +
       '<a href="#/products?cat=' + esc(p.category) + '">' + esc(p.categoryName || '') + '</a><span class="sep" aria-hidden="true">/</span>' +
-      '<span aria-current="page">' + esc(p.name) + '</span>' +
+      '<span aria-current="page">' + esc(p.name || '未命名产品') + '</span>' +
     '</nav>' +
 
     '<div class="detail-hero">' +
       '<div class="detail-main">' +
         '<div class="detail-photo">' + productGallery(p) + '</div>' +
-        '<h1>' + esc(p.name) + '</h1>' +
+        '<h1>' + esc(p.name || '未命名产品') + '</h1>' +
         '<div class="detail-meta">' +
-          '<span class="badge accent">' + esc(p.brand) + '</span>' +
-          '<span class="badge">' + esc(p.year) + '</span>' +
-          '<span class="badge">' + esc(p.priceText || '') + '</span>' +
+          '<span class="badge accent">' + esc(p.brand || '未标注品牌') + '</span>' +
+          '<span class="badge">' + esc(p.year != null ? p.year : '年份未知') + '</span>' +
+          '<span class="badge">' + esc(p.priceText || '价格未知') + '</span>' +
           demo +
           (p.tags || []).map((t) => '<span class="badge">' + esc(t) + '</span>').join('') +
         '</div>' +
-        '<p class="detail-summary">' + esc(p.summary) + '</p>' +
+        '<p class="detail-summary">' + esc(p.summary || '暂无简介，可查看下方参数规格与评分维度。') + '</p>' +
         '<div class="detail-actions">' +
           '<button class="btn' + (isFav(p.id) ? ' on' : '') + '" data-action="fav" data-id="' + esc(p.id) + '" ' +
             'aria-pressed="' + (isFav(p.id) ? 'true' : 'false') + '">♥ ' + (isFav(p.id) ? '已收藏' : '收藏') + '</button>' +
@@ -307,7 +307,7 @@ async function renderProduct(id) {
       sectionHead('参数规格') +
       '<input id="spec-filter" class="spec-filter" type="search" placeholder="🔍 速查参数：输入关键词过滤（如 屏幕 / 电池 / 接口）" aria-label="过滤参数" />' +
       /* P3-30：表格补 caption（读屏可识别表格用途），sr-only 不影响视觉 */
-      '<table class="spec-table"><caption class="sr-only">' + esc(p.name) + ' 参数规格</caption><tbody id="spec-body">' + specRows + '</tbody></table>' +
+      '<table class="spec-table"><caption class="sr-only">' + esc(p.name || '该产品') + ' 参数规格</caption><tbody id="spec-body">' + specRows + '</tbody></table>' +
     '</section>' +
 
     '<div class="pros-cons">' +
@@ -368,8 +368,8 @@ function renderMedia(p) {
           '<div class="media-list">' + groups[k].map((m) =>
             /* P2-14：协议白名单，防 javascript: 点击型注入 */
             '<a class="media-item" href="' + esc(safeUrl(m.url)) + '" target="_blank" rel="noopener noreferrer">' +
-              '<span class="media-title">' + esc(m.title) + '</span>' +
-              '<span class="media-src">' + esc(m.source) + (m.author ? ' · ' + esc(m.author) : '') + '</span>' +
+              '<span class="media-title">' + esc(m.title || '（无标题）') + '</span>' +
+              '<span class="media-src">' + esc(m.source || '来源未知') + (m.author ? ' · ' + esc(m.author) : '') + '</span>' +
               '<span class="media-go">↗</span>' +
             '</a>').join('') +
           '</div>' +
@@ -386,12 +386,12 @@ function renderUserReviews(p) {
     ? list.slice().reverse().map((r, ri) =>
         '<div class="review-item">' +
           '<div class="r-head"><span class="r-name">' + esc(r.name || '匿名用户') + '</span>' +
-          '<span class="r-score">' + esc(r.score) + '/10</span>' +
+          '<span class="r-score">' + esc(r.score != null ? r.score : '—') + '/10</span>' +
           /* 问题 37：删除按钮带笔记上下文（产品名 + 昵称），读屏可区分操作对象 */
           '<button class="review-del" data-action="review-del" data-id="' + esc(p.id) + '" data-idx="' + (list.length - 1 - ri) + '" ' +
-          'aria-label="删除 ' + esc(p.name) + ' 下 ' + esc(r.name || '匿名用户') + ' 的这条笔记">✕</button></div>' +
-          '<div class="r-date">' + esc(r.date) + '</div>' +
-          '<p>' + esc(r.text) + '</p>' +
+          'aria-label="删除 ' + esc(p.name || '该产品') + ' 下 ' + esc(r.name || '匿名用户') + ' 的这条笔记">✕</button></div>' +
+          '<div class="r-date">' + esc(r.date || '未记录时间') + '</div>' +
+          '<p>' + esc(r.text || '（无内容）') + '</p>' +
         '</div>').join('')
     : '<div class="empty" style="padding:34px"><span aria-hidden="true">✍️</span> 还没有本机笔记，来写第一条吧</div>';
 
@@ -417,7 +417,7 @@ function renderUserReviews(p) {
         '<div class="field">' +
           '<label for="rv-text">评论（必填）</label>' +
           '<textarea id="rv-text" name="text" maxlength="500" required aria-required="true" aria-describedby="rv-text-err" ' +
-            'placeholder="说说你对 ' + esc(p.name) + ' 的看法……（将保存在本机浏览器）"></textarea>' +
+            'placeholder="说说你对 ' + esc(p.name || '该产品') + ' 的看法……（将保存在本机浏览器）"></textarea>' +
           '<p class="field-error" id="rv-text-err" hidden>写点什么再发布吧</p>' +
         '</div>' +
         '<div><button class="btn btn-primary" type="submit">发布评价</button></div>' +
@@ -505,11 +505,11 @@ async function renderCompare(query) {
   /* N16：表头产品列用 th scope=col（原 td 丢失列头语义），行首标签列 th scope=row */
   const lowestPrice = best(list.map((p) => p.price), false);
   const headerRow = '<tr><th scope="col">产品</th>' + list.map((p) =>
-    '<th scope="col"><div class="ct-name">' + esc(p.name) + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</div>' +
-    '<div class="muted" style="font-size:11.5px">' + esc(p.brand) + ' · ' + esc(p.year) + '</div>' +
+    '<th scope="col"><div class="ct-name">' + esc(p.name || '未命名产品') + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</div>' +
+    '<div class="muted" style="font-size:11.5px">' + esc(p.brand || '未知品牌') + ' · ' + esc(p.year != null ? p.year : '年份未知') + '</div>' +
     /* 问题 37：移除按钮带产品名上下文 */
     '<button class="ct-remove" data-action="cmp" data-id="' + esc(p.id) + '" title="移出对比" ' +
-    'aria-label="把 ' + esc(p.name) + ' 移出对比">✕</button></th>').join('') + '</tr>';
+    'aria-label="把 ' + esc(p.name || '该产品') + ' 移出对比">✕</button></th>').join('') + '</tr>';
 
   /* 评分条比例（问题 22）：0-10 分制要换算百分比，0-100 维度分直接用 */
   const scoreRow = (label, vals, suffix, max) => {
@@ -529,7 +529,7 @@ async function renderCompare(query) {
       uniqOf(list.map((p) => p.categoryName || ''))),
     rowObj(scoreRow('编辑评分', list.map((p) => p.score), ' /10'), uniqOf(list.map((p) => p.score))),
     rowObj(scoreRow('用户评分', list.map((p) => p.userScore), ' /10'), uniqOf(list.map((p) => p.userScore))),
-    rowObj('<tr><th scope="row">上市年份</th>' + list.map((p) => '<td>' + esc(p.year) + '</td>').join('') + '</tr>',
+    rowObj('<tr><th scope="row">上市年份</th>' + list.map((p) => '<td>' + esc(p.year != null ? p.year : '未知') + '</td>').join('') + '</tr>',
       uniqOf(list.map((p) => p.year))),
     rowObj('<tr><th scope="row">上市价格</th>' + list.map((p) =>
       '<td' + (lowestPrice !== null && p.price === lowestPrice ? ' class="best"' : '') + '>' +
@@ -600,10 +600,10 @@ async function renderRanking(query) {
     '<tr>' +
       '<td class="num">' + (medals[(res.page - 1) * res.pageSize + i] ? '<span aria-hidden="true">' + medals[(res.page - 1) * res.pageSize + i] + '</span>' : ((res.page - 1) * res.pageSize + i + 1)) +
         (medals[(res.page - 1) * res.pageSize + i] ? '<span class="sr-only">第 ' + ((res.page - 1) * res.pageSize + i + 1) + ' 名</span>' : '') + '</td>' +
-      '<td class="rank-name"><a href="#/product/' + esc(p.id) + '">' + esc(p.name) + '</a>' +
+      '<td class="rank-name"><a href="#/product/' + esc(p.id) + '">' + esc(p.name || '未命名产品') + '</a>' +
         (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') +
-        '<span class="muted">' + esc(p.brand) + ' · ' + esc(p.categoryName || '') + '</span></td>' +
-      '<td class="num">' + esc(p.year) + '</td>' +
+        '<span class="muted">' + esc(p.brand || '未知品牌') + ' · ' + esc(p.categoryName || '') + '</span></td>' +
+      '<td class="num">' + esc(p.year != null ? p.year : '未知') + '</td>' +
       '<td class="num" style="color:var(--accent);font-weight:700">' + fmtScore(p.score) + '</td>' +
       '<td class="num">' + fmtScore(p.userScore) + '</td>' +
       '<td class="num">' + esc(p.priceText || '–') + '</td>' +
@@ -639,9 +639,13 @@ async function renderTimeline() {
   const years = data.years || [];
   /* P2-25 空态 h1；P3-32 emoji 隔离 */
   if (!years.length) return '<div class="empty"><span class="big" aria-hidden="true">⏳</span><h1>暂无时间线数据</h1></div>';
+  /* 问题 6-1：year 字段守卫——上游分片/bulk 增量若出现空 year，禁止渲染 "undefined 年" */
+  const firstY = years[0] ? years[0].year : null;
+  const lastY = years[years.length - 1] ? years[years.length - 1].year : null;
+  const ySpan = (firstY != null && lastY != null) ? (lastY + ' 年到 ' + firstY + ' 年') : '年份未知';
   return '' +
-    '<div class="page-head"><h1>产品时间线</h1><p>从 ' + years[years.length - 1].year + ' 年到 ' + years[0].year +
-    ' 年，' + fmtNum(years.reduce((n, y) => n + (y.count || 0), 0)) + ' 款产品的诞生轨迹</p></div>' +
+    '<div class="page-head"><h1>产品时间线</h1><p>' + ySpan +
+    '，' + fmtNum(years.reduce((n, y) => n + (y.count || 0), 0)) + ' 款产品的诞生轨迹</p></div>' +
     '<div class="timeline">' + years.map((g) => {
       const open = state.tlOpen.has(String(g.year));
       const items = (open && g.all && g.all.length) ? g.all : (g.items || []);
@@ -653,7 +657,7 @@ async function renderTimeline() {
       items.map((p) =>
         '<a class="tl-item" href="#/product/' + esc(p.id) + '">' +
           '<span class="tl-emoji" aria-hidden="true">' + catIconOf(p) + '</span>' +
-          '<span><b>' + esc(p.name) + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</b><span>' + esc(p.brand) + ' · ' + esc(p.categoryName || '') + '</span></span>' +
+          '<span><b>' + esc(p.name || '未命名产品') + (isDemo(p) ? ' <span class="badge" style="font-size:9px;padding:0 5px">演示</span>' : '') + '</b><span>' + esc(p.brand || '未知品牌') + ' · ' + esc(p.categoryName || '') + '</span></span>' +
         '</a>').join('') +
       more +
       '</div></div>';
@@ -904,8 +908,8 @@ function renderCompareTray() {
   /* 浮条占位（问题 25）：显示时给 body 留底部空间，不再遮挡页脚/正文 */
   if (document.body && document.body.classList) document.body.classList.toggle('cmp-tray-open', !!ids.length);
   const chipOf = (p) =>
-    '<span class="compare-chip"><span aria-hidden="true">' + catIconOf(p) + '</span> ' + esc(p.name) +
-    '<button data-action="cmp" data-id="' + esc(p.id) + '" title="移出对比" aria-label="把 ' + esc(p.name) + ' 移出对比">✕</button></span>';
+    '<span class="compare-chip"><span aria-hidden="true">' + catIconOf(p) + '</span> ' + esc(p.name || '未命名产品') +
+    '<button data-action="cmp" data-id="' + esc(p.id) + '" title="移出对比" aria-label="把 ' + esc(p.name || '该产品') + ' 移出对比">✕</button></span>';
   if (DATA.online) {
     Q.byIds(ids).then((list) => {
       if (revision !== compareTrayRevision) return;
