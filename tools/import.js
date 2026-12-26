@@ -28,7 +28,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 
 function parseArgs(argv) {
-  const args = { inputs: [], category: '', categoryName: '', icon: '', out: '', force: false };
+  const args = { inputs: [], category: '', categoryName: '', icon: '', out: '', force: false, merge: false };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--category') args.category = argv[++i];
@@ -36,6 +36,7 @@ function parseArgs(argv) {
     else if (a === '--icon') args.icon = argv[++i];
     else if (a === '--out') args.out = argv[++i];
     else if (a === '--force') args.force = true;
+    else if (a === '--merge') args.merge = true;
     else if (!a.startsWith('--')) args.inputs.push(a);
   }
   return args;
@@ -184,10 +185,36 @@ function main() {
 
   const outRel = args.out || ('data/gen/' + args.category + '-import-' + Date.now() + '.js');
   const outPath = path.join(ROOT, outRel);
-  if (fs.existsSync(outPath) && !args.force) {
-    console.error('输出文件已存在：' + outRel + '（用 --force 覆盖）');
+
+  let existing = [];
+  if (args.merge && fs.existsSync(outPath)) {
+    /* 问题 R7-2：--merge 增量追加——读取已有分片，按 id 去重合并，
+       已存在的 id 跳过（不覆盖），新 id 追加。避免 --force 丢数据或中止阻断补充 */
+    try {
+      const src = fs.readFileSync(outPath, 'utf8');
+      const vm = require('vm');
+      const sandbox = { window: {} };
+      vm.createContext(sandbox);
+      vm.runInContext(src, sandbox);
+      existing = (sandbox.window.DB_CHUNKS && sandbox.window.DB_CHUNKS[0] && sandbox.window.DB_CHUNKS[0].products) || [];
+    } catch (e) {
+      console.error('读取已有分片失败，将新建：' + outRel + '（' + e.message + '）');
+    }
+    const existIds = new Set(existing.map((p) => p.id));
+    const fresh = deduped.filter((p) => {
+      if (existIds.has(p.id)) { errors.push('增量合并跳过已存在 id：' + p.id); return false; }
+      return true;
+    });
+    /* 已有产品保留在前，新增产品追加在后 */
+    deduped.length = 0;
+    deduped.push.apply(deduped, existing);
+    deduped.push.apply(deduped, fresh);
+    console.log('增量合并：已有 ' + existing.length + ' 条，新增 ' + fresh.length + ' 条');
+  } else if (fs.existsSync(outPath) && !args.force) {
+    console.error('输出文件已存在：' + outRel + '（用 --force 覆盖，或 --merge 增量追加）');
     process.exit(1);
   }
+
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
 
   const chunk = {

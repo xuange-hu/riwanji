@@ -24,6 +24,23 @@ function setActiveNav(name) {
   });
 }
 
+/* 问题 R7-1：动态 canonical，避免 SPA 深链与预渲染页重复内容
+   product 详情指向 p/{id}.html（预渲染页已含完整 SEO）；其余指向自身路径 */
+function setCanonical(head, r) {
+  let link = document.querySelector('link[rel="canonical"]');
+  if (!link) {
+    link = document.createElement('link');
+    link.rel = 'canonical';
+    document.head.appendChild(link);
+  }
+  const BASE = (typeof SITE_URL !== 'undefined' && SITE_URL) ? SITE_URL : '';
+  if (head === 'product' && r.parts[1]) {
+    link.href = BASE + '/p/' + encodeURIComponent(r.parts[1]) + '.html';
+  } else {
+    link.href = BASE + r.path || BASE;
+  }
+}
+
 /* 路由渲染序号（问题 5）：旧路由的异步渲染晚到时直接丢弃，不覆盖新页面 */
 let ROUTE_TOKEN = 0;
 let ROUTE_FIRST = true; /* 问题 38：首次渲染不抢焦点，之后的导航把焦点送进主内容 */
@@ -70,6 +87,9 @@ async function renderRoute(keepScroll) {
      问题 P3-41：路由播报用短标题，避免与 document.title 完全重复造成冗余播报。 */
   if (tk !== ROUTE_TOKEN) return;
   document.title = newTitle;
+  /* 问题 R7-1：SPA 深链与预渲染页 p/{id}.html 同内容，canonical 指向预渲染页，
+     避免搜索引擎把 #/product/xxx 与 p/xxx.html 判为重复内容 */
+  setCanonical(head, r);
   const live = document.getElementById('route-live');
   if (live) live.textContent = shortTitle;
 
