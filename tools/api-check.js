@@ -40,7 +40,7 @@
   let t = Date.now();
   const s = await g('/api/search?q=' + encodeURIComponent('Zigbee 人体传感器') + '&pageSize=3');
   console.log('search[Zigbee 人体传感器]: total=' + s.total.toLocaleString() + ' (' + (Date.now() - t) + 'ms)');
-  s.items.forEach((p) => console.log('  -', p.name, '|', p.brand, '|', p.subcat, '| ¥' + p.price, '| 评分', p.score));
+  s.items.forEach((p) => console.log('  -', p.name, '|', p.brand, '|', p.categoryName || p.category, '| ¥' + p.price, '| 评分', p.score));
 
   t = Date.now();
   const s2 = await g('/api/search?cat=sensor&pageSize=1');

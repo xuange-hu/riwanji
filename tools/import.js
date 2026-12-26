@@ -183,7 +183,10 @@ function main() {
     process.exit(1);
   }
 
-  const outRel = args.out || ('data/gen/' + args.category + '-import-' + Date.now() + '.js');
+  /* 构建确定性（R8）：默认输出名基于 category 稳定生成，不依赖 Date.now()，
+     否则同一天不同时间导入产生不同文件名，构建不可复现。
+     文件已存在时由 --force 覆盖或 --merge 合并处理，不靠时间戳绕开。 */
+  const outRel = args.out || ('data/gen/' + args.category + '-import.js');
   const outPath = path.join(ROOT, outRel);
 
   let existing = [];

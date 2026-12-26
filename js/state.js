@@ -42,7 +42,15 @@ const inCompare = (id) => state.compare.indexOf(id) !== -1;
 
 function toggleFav(id) {
   const i = state.favorites.indexOf(id);
-  if (i === -1) state.favorites.push(id); else state.favorites.splice(i, 1);
+  if (i === -1) {
+    /* R8：收藏上限保护——无限累积会触发 localStorage 配额满，
+       setItem 静默失败导致用户以为已收藏、刷新后丢失 */
+    if (state.favorites.length >= CONFIG.FAV_MAX) {
+      toast('收藏已达上限（' + CONFIG.FAV_MAX + ' 条），请先取消部分收藏');
+      return;
+    }
+    state.favorites.push(id);
+  } else state.favorites.splice(i, 1);
   saveState(); refreshFavButtons();
 }
 

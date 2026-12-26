@@ -1,5 +1,24 @@
 # CHANGELOG
 
+## v1.4.0 — 2026-12-26
+
+第六至八轮「零容忍」对抗式审查修复批次（累计新增 16 项真实缺陷，均经复现验证、过门禁、推送 GitHub）。
+
+**第六轮 · 渲染空态与数值守卫（13 项）**
+- **空态守卫（11 处）**：`js/pages.js` + `js/components.js` 对 `year`/`name`/`brand`/`summary`/`priceText`/`categoryName`/媒体标题/笔记评分等字段加 `!= null` 兜底，上游数据缺失时不再渲染空白区或空徽章。
+- **数值守卫（2 处）**：`js/util.js` 的 `fmtScore`/`fmtNum` 增加 `Number.isFinite` 校验，`NaN`/`Infinity` 兜底为 `–`/空串，杜绝 `NaN/10` 可见文本。
+
+**第七轮 · SEO 一致性与增量导入（3 项）**
+- **SEO canonical 防重复内容**：`js/app.js` 新增 `setCanonical()`，产品详情页 canonical 指向预渲染页 `p/{id}.html`，消除 SPA 深链与静态页的重复内容信号。
+- **增量导入 merge 模式**：`tools/import.js` 新增 `--merge`，追加新 id、已存在 id 跳过并告警（保留原值），支持分批增量导入同品类。
+- **api-check 字段名修正**：`tools/api-check.js` 搜索日志 `p.subcat` → `p.categoryName`，修正误导性 `undefined` 输出。
+
+**第八轮 · 构建确定性与存储边界（2 项，本轮）**
+- **构建确定性**：`tools/import.js` 默认输出文件名去掉 `Date.now()` 时间戳，同 category 导入文件名稳定，构建可复现。
+- **收藏上限保护**：`js/util.js` 新增 `FAV_MAX: 200`，`js/state.js` `toggleFav` 超限拒绝并提示，防无限累积触发 localStorage 配额满导致静默丢失。
+
+> 验证门禁：smoke 43/43 · audit-dist 5/5 · api-check EXIT=0 · docs-assert EXIT=0
+
 ## v1.3.0 — 2026-11-21
 
 第五轮「零容忍」审查（共 109 项：P1×9 / P2×39 / P3×61）修复批次，按六大类归纳（不逐条罗列）：

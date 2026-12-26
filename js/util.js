@@ -98,7 +98,8 @@ const CONFIG = {
   PAGE_SIZE: 24,         /* 列表每页条数 */
   TIMELINE_PREVIEW: 8,   /* 时间线每年默认展示条数 */
   RECENT_MAX: 8,         /* 最近搜索保留条数 */
-  COMPARE_MAX: 3         /* 对比上限 */
+  COMPARE_MAX: 3,        /* 对比上限 */
+  FAV_MAX: 200           /* 收藏上限（R8：防无限累积触发 localStorage 配额满导致静默丢失） */
 };
 
 /* 诊断计数器（问题 42）：线上静默失败可观测，关于页有面板 */
