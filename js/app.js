@@ -116,6 +116,11 @@ async function renderRoute(keepScroll) {
     else if (head === 'brands') { html = await renderBrands(r.query); navKey = 'brands'; }
     else if (head === 'brand') { html = await renderBrand(safeDecode(r.parts[1]), r.query); navKey = 'brands'; }
     else if (head === 'about') { html = await renderAbout(); navKey = 'about'; }
+    else if (head === 'forum' || head === 'forum-board' || head === 'forum-new' || head === 'forum-post') {
+      /* 数码社区（社区种子模块）：路由分发后绑定发帖/回复行为 */
+      const fr = renderCommunityRoute(head, r.parts, r.query);
+      html = fr.html; navKey = fr.navKey;
+    }
     else {
       /* P3-32：装饰 emoji 隔离读屏；P2-25：空态补语义化 h1 */
       html = '<div class="empty"><span class="big" aria-hidden="true">🧭</span><h1>页面不存在</h1>' +
@@ -162,6 +167,8 @@ async function renderRoute(keepScroll) {
   refreshCmpButtons();
   renderCompareTray();
   revealOnScroll();
+  /* 数码社区：发帖/回复表单行为绑定（仅社区路由需要） */
+  if (head === 'forum-new' || head === 'forum-post') forumBind();
 }
 
 /* 滚动渐显（首屏外的卡片进入视口时淡入） */

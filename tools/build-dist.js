@@ -83,7 +83,23 @@ for (const f of fs.readdirSync(ENRICH)) {
   if (f.endsWith('.js') && !f.startsWith('_')) cp(path.join(ENRICH, f), path.join(DIST, 'data', 'enrich', f));
 }
 
-/* 5. 托管安全头（P1-3①）：Pages 不识别 _headers，但 Nginx / Cloudflare 可用。
+/* 5. 本地图库 img/（N17 本地化镜像）：构建产物必须带图，否则 dist 内 static-audit
+   图片元数据校验失败、线上产品图全空。递归复制 root/img 全部文件。 */
+(function copyImg() {
+  const src = path.join(ROOT, 'img');
+  if (!fs.existsSync(src)) return;
+  const walk = (dir, rel) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const r = rel ? rel + '/' + e.name : e.name;
+      const c = path.join(dir, e.name);
+      if (e.isDirectory()) walk(c, r);
+      else cp(c, path.join(DIST, 'img', r));
+    }
+  };
+  walk(src, '');
+})();
+
+/* 托管安全头（P1-3①）：Pages 不识别 _headers，但 Nginx / Cloudflare 可用。
    保留在产物里也供运维直接取用；Pages 侧靠 index/404/p 页的 meta CSP 兜底。 */
 fs.writeFileSync(path.join(DIST, '_headers'),
   '# 由 tools/build-dist.js 生成：供 Nginx / Cloudflare 等承载层读取\n' +
@@ -97,9 +113,15 @@ fs.writeFileSync(path.join(DIST, '_headers'),
 
 /* 6. 部署说明 + 仓库承诺物（P2-35：BUILD_PACK_TOOLS=0 时不打包） */
 fs.writeFileSync(path.join(DIST, '.nojekyll'), ''); /* GitHub Pages 兼容（Gitee 无害） */
-/* 图片元数据必须在组件脚本之前同步加载；构建时确保它进入静态包。 */
-if (fs.existsSync(path.join(ROOT, 'dist-README.md'))) {
-  cp(path.join(ROOT, 'dist-README.md'), path.join(DIST, 'README.md')); /* Gitee 仓库首页说明 */
+/* 图片元数据必须在组件脚本之前同步加载；构建时确保它进入静态包。
+   部署版说明：优先用 dist-README.md（部署包专用文案），
+   不存在则回退复制根 README.md —— 保证产物内 README 恒存在，
+   否则产物内 docs-assert/audit-dist 的「文档数字一致性」必然失败（R9 实测）。 */
+const deployReadme = fs.existsSync(path.join(ROOT, 'dist-README.md'))
+  ? path.join(ROOT, 'dist-README.md')
+  : path.join(ROOT, 'README.md');
+if (fs.existsSync(deployReadme)) {
+  cp(deployReadme, path.join(DIST, 'README.md')); /* Gitee 仓库首页说明 */
 }
 if (PACK_TOOLS) {
   ['DEPLOY.md', 'CHANGELOG.md'].forEach((f) => {

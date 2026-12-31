@@ -2,7 +2,7 @@
 <html lang="zh-CN" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'none'; form-action 'self'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; upgrade-insecure-requests" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <!-- 问题 3/4：跨域图片请求不泄露完整 Referrer（静态托管无响应头时的 meta 兜底；与 file:// 双击兼容） -->
   <meta name="referrer" content="strict-origin-when-cross-origin" />
@@ -47,6 +47,7 @@
         <a href="#/ranking" data-nav="ranking">排行榜</a>
         <a href="#/compare" data-nav="compare">对比</a>
         <a href="#/timeline" data-nav="timeline">时间线</a>
+        <a href="#/forum" data-nav="forum">社区</a>
         <a href="#/favorites" data-nav="favorites">收藏</a>
         <a href="#/about" data-nav="about">关于</a>
       </nav>
@@ -116,6 +117,7 @@
   <script src="js/router.js"></script>
   <script src="js/components.js"></script>
   <script src="js/pages.js"></script>
+  <script src="js/community.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -2050,3 +2050,95 @@ html[data-theme="dark"] .pc-tag.obj { color: #8fb0ff; }
 @media print {
   .gallery-count { background: transparent !important; color: #111 !important; backdrop-filter: none !important; }
 }
+
+/* ============================================================
+   数码社区（社区种子模块 v1）
+   板块卡片 / 帖子列表 / 详情 / 表单，复用全局变量与 btn 体系
+   ============================================================ */
+
+.forum { max-width: var(--max-w); margin: 0 auto; padding: 28px 20px 60px; }
+
+.sec-title { font-size: 22px; font-weight: 700; margin: 24px 0 10px; }
+.sec-sub { color: var(--text-2, #5a6478); margin: 0 0 18px; font-size: 14px; }
+.empty-hint { color: var(--text-2, #5a6478); padding: 24px 0; font-size: 15px; }
+.empty-hint a { color: var(--accent); }
+
+.forum-boards {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 14px; margin-bottom: 8px;
+}
+.forum-board {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 18px; border-radius: var(--radius-sm);
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e6ebf5);
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s; text-decoration: none;
+  color: inherit;
+}
+.forum-board:hover {
+  transform: translateY(-2px); box-shadow: 0 10px 24px rgba(31, 45, 80, 0.1);
+  border-color: var(--accent);
+}
+.fb-icon { font-size: 26px; line-height: 1; }
+.fb-body { display: flex; flex-direction: column; gap: 4px; }
+.fb-body strong { font-size: 15px; }
+.fb-body small { color: var(--text-2, #5a6478); font-size: 12px; }
+
+.forum-latest, .forum-list { list-style: none; margin: 0; padding: 0; }
+.forum-latest li, .forum-list li {
+  border-bottom: 1px solid var(--card-border, #eef1f7);
+}
+.forum-latest a, .forum-list a {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 6px; text-decoration: none; color: inherit;
+  transition: color 0.15s;
+}
+.forum-latest a:hover, .forum-list a:hover { color: var(--accent); }
+.forum-latest strong, .forum-list strong { flex: 1; font-size: 15px; }
+.fl-board {
+  flex-shrink: 0; font-size: 12px; padding: 2px 10px; border-radius: 999px;
+  background: var(--accent-grad); color: #fff; white-space: nowrap;
+}
+.forum-latest small, .forum-list small {
+  color: var(--text-2, #5a6478); font-size: 12px; white-space: nowrap;
+}
+
+.breadcrumb { margin: 0 0 16px; font-size: 13px; color: var(--text-2, #5a6478); }
+.breadcrumb a { color: var(--accent); text-decoration: none; }
+
+.forum-post {
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e6ebf5);
+  border-radius: var(--radius-sm); padding: 22px 24px; margin-bottom: 26px;
+}
+.fp-meta { color: var(--text-2, #5a6478); font-size: 13px; margin-bottom: 14px; }
+.fp-body { font-size: 15px; line-height: 1.75; }
+.fr-text { font-size: 15px; line-height: 1.75; margin: 0; white-space: normal; word-break: break-word; }
+
+.forum-replies { list-style: none; margin: 0 0 24px; padding: 0; }
+.forum-replies li {
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e6ebf5);
+  border-radius: var(--radius-sm); padding: 14px 18px; margin-bottom: 10px;
+}
+.fr-head { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+.fr-head small { color: var(--text-2, #5a6478); }
+
+.forum-form {
+  background: var(--card-bg, #fff); border: 1px solid var(--card-border, #e6ebf5);
+  border-radius: var(--radius-sm); padding: 20px 22px;
+  display: flex; flex-direction: column; gap: 16px; max-width: 720px;
+}
+.forum-form label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; }
+.forum-form input[type="text"], .forum-form select, .forum-form textarea {
+  font: inherit; font-weight: 400; padding: 11px 13px;
+  border-radius: 10px; border: 1px solid var(--card-border, #dfe4ee);
+  background: var(--input-bg, #f7f9fc); resize: vertical; width: 100%;
+}
+.forum-form input:focus, .forum-form select:focus, .forum-form textarea:focus {
+  outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent);
+}
+.form-actions { display: flex; gap: 12px; margin: 0; }
+.form-hint { color: var(--text-2, #5a6478); font-size: 12px; margin: 0; }
+
+@media (max-width: 640px) {
+  .forum-boards { grid-template-columns: 1fr; }
+  .forum-latest a, .forum-list a { flex-wrap: wrap; }
+}
