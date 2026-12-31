@@ -217,21 +217,28 @@ DOCS.forEach((doc) => {
 });
 
 /* package.json 只做结构断言（避免把脚本命令当数字口径）
-   产物树不含 package.json（build-dist 不打包 Node 工程文件），跳过而非报错。 */
+   产物树不含 package.json（build-dist 不打包 Node 工程文件），跳过而非报错。
+   源码树为纯静态项目时本就无 package.json（零依赖零后端），缺失属正常，跳过；
+   仅当文件存在但解析失败时才报错（R9：此前误判导致 CI 文档门禁恒失败）。 */
 if (!IS_DIST) {
-  try {
-    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-    const need = ['start', 'validate', 'test', 'audit:dist', 'docs:assert', 'push:gitee'];
-    const miss = need.filter((k) => !pkg.scripts || !pkg.scripts[k]);
-    if (miss.length) {
-      console.log('  ✗ package.json 缺少脚本：' + miss.join(', '));
-      fail += miss.length;
-    } else {
-      console.log('  ✓ package.json 脚本完备（' + pkg.scripts['docs:assert'] + '）');
+  const pkgPath = path.join(ROOT, 'package.json');
+  if (fs.existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+      const need = ['start', 'validate', 'test', 'audit:dist', 'docs:assert', 'push:gitee'];
+      const miss = need.filter((k) => !pkg.scripts || !pkg.scripts[k]);
+      if (miss.length) {
+        console.log('  ✗ package.json 缺少脚本：' + miss.join(', '));
+        fail += miss.length;
+      } else {
+        console.log('  ✓ package.json 脚本完备（' + pkg.scripts['docs:assert'] + '）');
+      }
+    } catch (e) {
+      console.log('  ✗ package.json 解析失败：' + e.message);
+      fail++;
     }
-  } catch (e) {
-    console.log('  ✗ package.json 解析失败：' + e.message);
-    fail++;
+  } else {
+    console.log('  · 纯静态项目无 package.json，跳过脚本结构断言');
   }
 }
 
